@@ -1,0 +1,12 @@
+{
+  "_comment": "SYNTHETIC - 非真实抓包，字段取自已逆向的 kaiqiu-pc 消费代码",
+  "code": 1,
+  "msg": "",
+  "data": {
+    "list": [
+      { "enter_id": "9001", "number": "1", "uid": "1001", "realname": "张三", "score": "1834", "setscore": "1", "sex": "1", "paid": "1" },
+      { "enter_id": "9002", "number": "2", "uid": "1002", "username": "李四", "score": "0", "setscore": "0", "sex": "2", "paid": "0" },
+      { "enter_id": "9003", "number": "3", "uid": "1003", "name": "王五", "score": "1750", "setscore": "1700", "sex": "0" }
+    ]
+  }
+}

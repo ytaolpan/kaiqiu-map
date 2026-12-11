@@ -1,0 +1,12 @@
+node_modules/
+.nuxt/
+.output/
+dist/
+coverage/
+.playwright-mcp/
+.superpowers/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
