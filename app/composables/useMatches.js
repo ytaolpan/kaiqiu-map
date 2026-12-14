@@ -68,8 +68,16 @@ export function useMatches() {
    * 上游列表不是按时间排序的（首页混推荐位，之后逐页日期更早），
    * 只拉前几页会漏掉最近的比赛，因此必须翻到末尾后由前端统一排序。
    */
-  async function search(center) {
-    const token = seq.next() // 新搜索使旧搜索的在途结果失效
+  function invalidate() {
+    seq.next()
+    loading.value = false
+    city.value = null
+    matches.value = []
+    page.value = 0
+    exhausted.value = false
+    capped.value = false
+    error.value = ''
+    lastCenter = null
     groupGeneration += 1
     groupController.abort()
     groupController = new AbortController()
@@ -82,6 +90,11 @@ export function useMatches() {
       }
       groupsByEvent.value = updated
     }
+  }
+
+  async function search(center) {
+    invalidate()
+    const token = seq.next()
     lastCenter = { lat: center.lat, lng: center.lng }
     loading.value = true
     error.value = ''
@@ -183,6 +196,6 @@ export function useMatches() {
   return {
     city, matches, loading, error, exhausted, capped, page,
     groupsByEvent, failedGroupIds, ensureGroups,
-    search, retrySearch, loadMore, fetchCity
+    search, retrySearch, loadMore, fetchCity, invalidate
   }
 }

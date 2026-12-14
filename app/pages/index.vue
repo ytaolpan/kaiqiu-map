@@ -9,7 +9,7 @@ const filterState = reactive(defaultFilterState())
 const selectedId = ref('')
 
 const {
-  city, matches, loading, error, exhausted, capped, groupsByEvent, failedGroupIds, ensureGroups, search, retrySearch, loadMore
+  city, matches, loading, error, exhausted, capped, groupsByEvent, failedGroupIds, ensureGroups, search, retrySearch, loadMore, invalidate
 } = useMatches()
 
 const matchesWithGroups = computed(() =>
@@ -83,16 +83,36 @@ const markerList = computed(() =>
 )
 
 let debounceTimer = null
-function onMapCenter(c) {
-  center.value = c
+const searchPending = ref(false)
+function cancelPendingSearch() {
   clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => search(c), 800) // spec：防抖 800ms
+  debounceTimer = null
+  searchPending.value = false
+}
+function onNewIntent(kind) {
+  if (debounceTimer !== null && center.value) {
+    cancelPendingSearch()
+    if (kind !== 'center') search(center.value)
+  }
+}
+function onMapCenter(c) {
+  cancelPendingSearch()
+  invalidate()
+  center.value = c
+  searchPending.value = true
+  debounceTimer = setTimeout(() => {
+    debounceTimer = null
+    searchPending.value = false
+    search(c)
+  }, 800) // spec：防抖 800ms
 }
 
 function onManualSearch(c) {
+  cancelPendingSearch()
   center.value = c
   search(c)
 }
+onBeforeUnmount(() => { cancelPendingSearch(); invalidate() })
 
 function onLoadMore() {
   if (center.value) loadMore(center.value)
@@ -125,6 +145,8 @@ function onLoadMore() {
             :markers="markerList"
             :selected-id="selectedId"
             @update:center="onMapCenter"
+            @locate="onManualSearch"
+            @intent="onNewIntent"
             @select="(id) => (selectedId = id)"
             @unavailable="mapAvailable = false"
           />
@@ -150,6 +172,7 @@ function onLoadMore() {
           @load-more="onLoadMore"
         >
           <div v-if="!center" class="state">点击地图或输入经纬度开始查询</div>
+          <div v-else-if="searchPending" class="state" role="status">等待查询附近赛事…</div>
           <div v-else-if="!loading && !filtered.length && groupsPending" class="state">正在获取组别信息，筛选结果尚未完整。</div>
           <div v-else-if="!loading && !filtered.length && (error || (needsAllGroups && failedCandidateIds.length))" class="state">部分数据获取失败，无法确认筛选结果；请重试。</div>
           <div v-else-if="!loading && !filtered.length && capped" class="state">已达到页数上限，无法确认是否有更多符合条件的赛事。</div>

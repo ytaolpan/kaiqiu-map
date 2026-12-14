@@ -1,6 +1,7 @@
 <!-- app/components/MapPanel.vue -->
 <script setup>
 import { mapLabelContent } from '#shared/mapLabel.js'
+import { createLocationController } from '../utils/currentLocation.js'
 
 const config = useRuntimeConfig()
 const props = defineProps({
@@ -10,13 +11,33 @@ const props = defineProps({
   selectedId: { type: String, default: '' },
   searchBox: { type: Boolean, default: true }
 })
-const emit = defineEmits(['update:center', 'select', 'unavailable'])
+const emit = defineEmits(['update:center', 'locate', 'intent', 'select', 'unavailable'])
 
 const mapEl = ref(null)
 const searchKw = ref('')
 let AMap = null
 let map = null
 let circleObj = null
+let disposed = false
+let intent = 0
+const locating = ref(false)
+const locationError = ref('')
+const location = createLocationController({
+  getMap: () => map,
+  getAMap: () => AMap,
+  onCenter: (center) => emit('locate', center),
+  onState: (busy, message) => { locating.value = busy; locationError.value = message }
+})
+
+function newIntent(kind = 'pending') {
+  intent += 1
+  location.cancel()
+  emit('intent', kind)
+}
+function onLocate() {
+  newIntent()
+  location.locate()
+}
 /** @type {Map<string, any>} */
 const markerObjs = new Map()
 
@@ -44,25 +65,28 @@ onMounted(async () => {
       AMapLoader.load({
         key: config.public.amapKey,
         version: '2.0',
-        plugins: ['AMap.PlaceSearch', 'AMap.AutoComplete']
+        plugins: ['AMap.PlaceSearch', 'AMap.AutoComplete', 'AMap.Geolocation']
       }),
       timeoutAfter(MAP_LOAD_TIMEOUT_MS)
     ])
+    if (disposed) return
     map = new AMap.Map(mapEl.value, {
       zoom: 11,
       center: props.center ? [props.center.lng, props.center.lat] : FALLBACK_CENTER
     })
     map.on('click', (e) => {
+      newIntent('center')
       emit('update:center', { lat: e.lnglat.getLat(), lng: e.lnglat.getLng() })
     })
     syncCircle()
   } catch (e) {
+    if (disposed) return
     console.warn('高德地图加载失败：', e?.message || e)
     emit('unavailable')
   }
 })
 
-onBeforeUnmount(() => { map?.destroy() })
+onBeforeUnmount(() => { disposed = true; intent += 1; location.dispose(); map?.destroy() })
 
 function syncCircle() {
   if (!map || !AMap) return
@@ -120,8 +144,11 @@ watch(() => props.selectedId, panToSelected)
 function onSearch() {
   const kw = searchKw.value.trim()
   if (!kw || !AMap) return
+  newIntent()
+  const token = intent
   const placeSearch = new AMap.PlaceSearch({ city: '全国', pageSize: 1 })
   placeSearch.search(kw, (status, result) => {
+    if (disposed || token !== intent) return
     if (status === 'complete' && result?.poiList?.pois?.length) {
       const p = result.poiList.pois[0]
       emit('update:center', { lat: p.location.getLat(), lng: p.location.getLng() })
@@ -141,8 +168,10 @@ function onSearch() {
         @keydown.enter="onSearch"
       />
       <button @click="onSearch">搜索</button>
+      <button :disabled="locating" @click="onLocate">{{ locating ? '定位中…' : '定位并查询' }}</button>
       <span class="tip">点击地图设置中心点</span>
     </div>
+    <p v-if="locationError" role="alert" class="location-error">{{ locationError }}</p>
     <div ref="mapEl" class="map" />
   </div>
 </template>
@@ -153,6 +182,8 @@ function onSearch() {
 .search-bar input { flex: 1; min-width: 0; max-width: 300px; min-height: 36px; border: 1px solid #c9ddda; border-radius: 7px; background: #fff; }
 .search-bar button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 7px; background: #176e66; color: #fff; font-weight: 600; }
 .search-bar input:focus-visible, .search-bar button:focus-visible { outline: 2px solid #16837c; outline-offset: 2px; }
+.search-bar button:disabled { opacity: .6; cursor: wait; }
+.location-error { color: #b91c1c; margin: 0 0 8px; font-size: 13px; }
 .tip { color: #66827e; font-size: 12px; }
 .map { flex: 1; min-height: 0; border-radius: 8px; overflow: hidden; }
 @media (max-width: 500px) { .tip { display: none; } }

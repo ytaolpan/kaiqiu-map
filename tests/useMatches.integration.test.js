@@ -12,6 +12,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('赛事搜索分页', () => {
+  it('选定新中心时立即使旧查询失效', async () => {
+    let release
+    vi.stubGlobal('$fetch', vi.fn(() => new Promise((resolve) => { release = resolve })))
+    const state = useMatches()
+    const pending = state.search({ lat: 30, lng: 104 })
+    state.invalidate()
+    release({ ok: true, data: { city: '旧城市' } })
+    await pending
+    expect(state.city.value).toBeNull()
+    expect(state.loading.value).toBe(false)
+  })
   it('上游中途报错时保留结果并提示错误，不当作正常末页', async () => {
     vi.stubGlobal('$fetch', vi.fn(async (url, opts) => {
       if (url.endsWith('/city')) return { ok: true, data: { city: '' } }
