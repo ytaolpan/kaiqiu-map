@@ -7,6 +7,11 @@ const mapAvailable = ref(true)
 const center = ref(null) // {lat, lng}
 const filterState = reactive(defaultFilterState())
 const selectedId = ref('')
+const profileOpen = ref(false)
+
+function useProfileScore(score) {
+  filterState.rating = { ...filterState.rating, type: 'mine', myRating: score }
+}
 
 const {
   city, matches, loading, error, exhausted, capped, groupsByEvent, failedGroupIds, ensureGroups, search, retrySearch, loadMore, invalidate
@@ -130,7 +135,15 @@ function onLoadMore() {
         {{ error }}
         <button @click="center && retrySearch(center)">重试</button>
       </span>
+      <button class="my-profile" aria-haspopup="dialog" @click="profileOpen = true">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21v-1a7 6 0 0 1 7-6h2a7 6 0 0 1 7 6v1" />
+        </svg>
+        个人信息
+      </button>
     </header>
+    <MyProfileDialog v-if="profileOpen" @close="profileOpen = false" @use-score="useProfileScore" />
     <p v-if="capped" role="status" class="warn">已达到查询页数上限，赛事结果可能不完整。</p>
     <p v-if="needsAllGroups && failedCandidateIds.length" role="status" class="warn">
       {{ failedCandidateIds.length }} 场赛事的组别获取失败，积分筛选结果可能不完整。
@@ -197,6 +210,8 @@ function onLoadMore() {
 .page { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: #f2f7f6; }
 .topbar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: baseline; padding: 12px 18px; border-bottom: 1px solid #d5e5e2; background: #fff; }
 .topbar strong { color: #123c3b; font-size: 17px; letter-spacing: .02em; }
+.my-profile { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; background: #edf8f5; color: #11665e; border: 1px solid #b9dcd5; border-radius: 8px; padding: 7px 12px; font: inherit; font-weight: 600; }
+.my-profile:hover { background: #dbf2ec; }
 .body { flex: 1; display: flex; min-height: 0; }
 .left { width: 45%; min-width: 380px; padding: 12px; border-right: 1px solid #dbe7e5; display: flex; flex-direction: column; }
 .right { flex: 1; min-width: 0; padding: 16px 18px 10px; overflow: hidden; display: flex; flex-direction: column; background: #f8fbfa; }

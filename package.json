@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "nuxt dev",
+    "profile:sync": "node --env-file-if-exists=.env scripts/sync-profile.mjs",
     "build": "nuxt build",
     "preview": "nuxt preview",
     "test": "vitest run",

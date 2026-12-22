@@ -30,10 +30,31 @@ async function load() {
 }
 
 const modalElement = ref(null)
+const selectedPlayer = ref(null)
+let playerButton
+let rosterScroll = 0
+
+function openPlayer(member, group, button) {
+  playerButton = button
+  rosterScroll = modalElement.value.scrollTop
+  selectedPlayer.value = { ...member, groupName: group.name }
+}
+
+async function closePlayer() {
+  selectedPlayer.value = null
+  await nextTick()
+  if (!modalElement.value) return
+  modalElement.value.scrollTop = rosterScroll
+  playerButton?.focus({ preventScroll: true })
+}
 let previousFocus = null
 
 function onKeydown(event) {
+  // 上层选手主页或从该主页进入的赛事自行处理键盘事件。
+  if (selectedPlayer.value) return
   if (event.key === 'Escape') {
+    // 防止同一次 Escape 继续关闭刚恢复的个人信息对话框。
+    event.preventDefault()
     emit('close')
     return
   }
@@ -235,8 +256,8 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 
 <template>
   <Teleport to="body">
-    <div class="mask" @click.self="emit('close')">
-      <section ref="modalElement" class="modal" aria-modal="true" :aria-labelledby="detail ? 'match-detail-title' : undefined" :aria-label="detail ? undefined : '赛事详情'" role="dialog" tabindex="-1">
+    <div class="mask" :inert="!!selectedPlayer" @click.self="emit('close')">
+      <section ref="modalElement" class="modal" aria-modal="true" :aria-label="detail?.title || '赛事详情'" role="dialog" tabindex="-1">
         <button class="x" aria-label="关闭详情" @click="emit('close')">✕</button>
         <template v-if="loading">
           <div class="state">加载中…</div>
@@ -255,7 +276,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
               @error="(event) => (event.target.style.display = 'none')"
             />
             <div class="head-main">
-              <h3 id="match-detail-title">{{ detail.title }}</h3>
+              <h3>{{ detail.title }}</h3>
               <div class="chips">
                 <span v-if="match?.status" class="chip" :class="{ ok: match.status === '报名中' }">{{ match.status }}</span>
                 <span v-if="match?.juli != null" class="chip">距我 {{ match.juli.toFixed(1) }}km</span>
@@ -327,7 +348,17 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
                           <article v-for="member in memberState(group.id).rows" :key="member.enterId || `${member.uid}-${member.number}`" class="member-card" :class="{ 'team-heading': member.rowType === 'team' }">
                             <template v-if="member.rowType === 'team'"><strong>队伍：{{ member.name }}</strong></template>
                             <template v-else>
-                            <div class="member-identity"><span class="member-number">{{ member.number || '-' }}</span><strong>{{ member.name }}</strong><span>{{ sexLabel(member.sex) }} · {{ member.paid ? '已交费' : '未交费' }}</span></div>
+                            <div class="member-identity">
+                              <span class="member-number">{{ member.number || '-' }}</span>
+                              <button v-if="/^[1-9]\d{0,14}$/.test(member.uid)" class="player-link" type="button"
+                                aria-haspopup="dialog" :aria-label="'查看' + member.name + '的选手主页'"
+                                @click="openPlayer(member, group, $event.currentTarget)">
+                                {{ member.name }}
+                                <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                              </button>
+                              <strong v-else>{{ member.name }}</strong>
+                              <span>{{ sexLabel(member.sex) }} · {{ member.paid ? '已交费' : '未交费' }}</span>
+                            </div>
                             <div class="member-stat"><span class="stat-label">参赛积分</span>
                               <span v-if="member.score != null" class="score-now">{{ member.score }}</span>
                               <span v-if="member.initialScore != null && member.initialScore !== member.score" class="score-init">{{ member.initialScore }}</span>
@@ -387,6 +418,8 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         </template>
       </section>
     </div>
+    <LazyMyProfileDialog v-if="selectedPlayer" :key="selectedPlayer.uid" :player="selectedPlayer"
+      :my-rating="myRating" @close="closePlayer" />
   </Teleport>
 </template>
 
@@ -452,6 +485,9 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .member-card { display: grid; grid-template-columns: minmax(125px, 1.1fr) minmax(80px, .65fr) minmax(120px, 1fr) minmax(150px, 1fr); align-items: center; gap: 10px; padding: 11px 12px; background: #fff; border: 1px solid #deebeb; border-radius: 8px; font-size: 13px; }
 .member-card.team-heading { display: block; background: #dcefeb; color: #184b49; padding: 9px 12px; }
 .member-identity { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.player-link { display: inline-flex; align-items: center; max-width: 100%; gap: 2px; color: #00736a; background: #eaf7f3; border: 0; border-radius: 6px; padding: 5px 6px 5px 8px; line-height: 1.35; font-family: inherit; font-weight: 600; font-size: 15px; text-align: left; overflow-wrap: anywhere; }
+.player-link svg { flex-shrink: 0; }
+.player-link:hover { background: #d2f0e8; color: #034d47; }
 .member-identity strong { color: #123d43; font-size: 15px; }
 .member-identity > span:last-child, .stat-label { color: #577378; font-size: 12px; }
 .member-number { color: #167982; font-weight: 700; }

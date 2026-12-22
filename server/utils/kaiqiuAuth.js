@@ -44,6 +44,7 @@ export function createAuthProvider({ login, ttlMs = AUTH_TTL_MS, now = Date.now 
       const auth = await login()
       if (gen === generation) {
         cached = { token: auth.token, userId: auth.userId || '', expiresAt: now() + ttlMs }
+        if (auth.displayName) cached.displayName = auth.displayName
       }
       return auth
     })()
@@ -71,8 +72,10 @@ export async function loginKaiqiu(config, limiterFn) {
   const data = await fetchKaiqiu('/user/login', { method: 'POST', form }, limiterFn)
   const userinfo = data?.userinfo
   if (!userinfo?.token) throw new UpstreamError('开球网登录失败：响应中缺少 token')
+  const name = typeof userinfo.username === 'string' ? userinfo.username.trim() : ''
   return {
     token: String(userinfo.token),
+    ...(name && !/@|\d{7}/.test(name) ? { displayName: name } : {}),
     userId: String(userinfo.user_id ?? userinfo.id ?? '')
   }
 }

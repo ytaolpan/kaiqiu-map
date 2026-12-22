@@ -12,7 +12,7 @@ function setup() {
   const document = { activeElement: previous }
   const window = { addEventListener: (name, fn) => { listeners[name] = fn }, removeEventListener: vi.fn(), getComputedStyle: () => ({ visibility: 'visible', display: 'block' }) }
   const emit = vi.fn()
-  const context = new Function('ref', 'computed', 'onMounted', 'onBeforeUnmount', 'defineProps', 'defineEmits', 'document', 'window', 'isCompetitionGroup', 'judgeMatch', 'shouldLoadScore', 'isSinglesMatch', 'predictRatingChange', 'nextTick', `${script}\nreturn { modalElement, toggleMembers }`)(
+  const context = new Function('ref', 'computed', 'onMounted', 'onBeforeUnmount', 'defineProps', 'defineEmits', 'document', 'window', 'isCompetitionGroup', 'judgeMatch', 'shouldLoadScore', 'isSinglesMatch', 'predictRatingChange', 'nextTick', `${script}\nreturn { modalElement, toggleMembers, openPlayer, closePlayer }`)(
     (value) => ({ value }), (fn) => ({ get value() { return fn() } }),
     (fn) => mounted.push(fn), (fn) => unmounted.push(fn), () => ({ eventid: '1' }), () => emit,
     document, window, () => true, () => '', () => false, () => false, () => null, () => Promise.resolve()
@@ -81,6 +81,28 @@ describe('赛事详情焦点管理', () => {
     state.listeners.keydown(event)
     expect(event.preventDefault).toHaveBeenCalled()
     expect(state.modal.focus).toHaveBeenCalledTimes(2)
+    const escape = key('Escape')
+    state.listeners.keydown(escape)
+    expect(escape.preventDefault).toHaveBeenCalled()
+    expect(state.emit).toHaveBeenCalledWith('close')
+  })
+
+  it('选手主页打开时暂停下层弹窗的键盘操作，关闭后恢复滚动与焦点', async () => {
+    const state = setup()
+    globalThis.$fetch = () => new Promise(() => {})
+    state.mounted.forEach(fn => fn())
+    const button = { focus: vi.fn() }
+    state.modal.scrollTop = 350
+    state.openPlayer({ uid: '12' }, { name: '单打' }, button)
+    state.modal.scrollTop = 0
+    const tab = key('Tab')
+    state.listeners.keydown(tab)
+    state.listeners.keydown(key('Escape'))
+    expect(tab.preventDefault).not.toHaveBeenCalled()
+    expect(state.emit).not.toHaveBeenCalled()
+    await state.closePlayer()
+    expect(state.modal.scrollTop).toBe(350)
+    expect(button.focus).toHaveBeenCalledWith({ preventScroll: true })
     state.listeners.keydown(key('Escape'))
     expect(state.emit).toHaveBeenCalledWith('close')
   })

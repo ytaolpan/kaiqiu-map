@@ -70,6 +70,8 @@ function pickMemberName(raw) {
 export function normalizeMemberList(raw) {
   const list = Array.isArray(raw?.list) ? raw.list : []
   return list.map((m = {}) => {
+    const name = pickMemberName(m)
+    const nickname = str(m.username).trim().slice(0, 100)
     const score = toPositiveNum(m.score)
     const setscore = toNum(m.setscore)
     let initialScore = null
@@ -80,7 +82,8 @@ export function normalizeMemberList(raw) {
       enterId: str(m.enter_id),
       number: str(m.number).trim(),
       uid: str(m.uid).trim(),
-      name: pickMemberName(m),
+      name,
+      ...(nickname && nickname !== name && !/@|\d{7}/.test(nickname) ? { nickname } : {}),
       score,
       initialScore,
       sex: toNum(m.sex) ?? 0,
